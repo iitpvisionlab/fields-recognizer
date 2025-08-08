@@ -6,14 +6,15 @@ from skimage.io import imread
 from skimage.feature import canny
 from skimage.filters import threshold_otsu
 from skimage.morphology import disk, closing, binary_dilation
-from skimage.measure import label, regionprops,  find_contours,\
-                            approximate_polygon
+from skimage.measure import (
+    label,
+    regionprops,
+    find_contours,
+    approximate_polygon,
+)
 
 
-def write_json(
-    json_obj: dict,
-    filepath: Path
-):
+def write_json(json_obj: dict, filepath: Path):
     """
     Function for saving json dictionary.
 
@@ -30,14 +31,12 @@ def write_json(
     """
 
     import json
-    with open(filepath, 'w') as door:
+
+    with open(filepath, "w") as door:
         json.dump(json_obj, door, indent=2, ensure_ascii=False)
 
 
-def fix_object(
-    obj: dict,
-    skip_unfixable: bool = True
-) -> list:
+def fix_object(obj: dict, skip_unfixable: bool = True) -> list:
     """
     Function for fixing invalid contour.
 
@@ -63,20 +62,20 @@ def fix_object(
     contours will be removed.
     """
 
-    if obj['type'] != 'region' or len(obj['data']) < 3:
+    if obj["type"] != "region" or len(obj["data"]) < 3:
         return [None]
-    p = Polygon(obj['data'])
+    p = Polygon(obj["data"])
     if not p.is_valid:
         p_clean = p.buffer(0)
-        if p_clean.is_valid and p_clean.type == 'MultiPolygon':
+        if p_clean.is_valid and p_clean.type == "MultiPolygon":
             objs = []
             for g in p_clean.geoms:
                 tmp = obj.copy()
-                tmp['data'] = g.exterior.coords[:]
+                tmp["data"] = g.exterior.coords[:]
                 objs.append(tmp)
             return objs
         if p_clean.is_valid and p_clean.exterior.coords:
-            obj['data'] = p_clean.exterior.coords[:]
+            obj["data"] = p_clean.exterior.coords[:]
         elif skip_unfixable:
             return [None]
         else:
@@ -84,10 +83,7 @@ def fix_object(
     return [obj]
 
 
-def fix_contours(
-    json_contours: dict,
-    skip_unfixable: bool = True
-) -> dict:
+def fix_contours(json_contours: dict, skip_unfixable: bool = True) -> dict:
     """
     Function for fixing invalid contours in json.
 
@@ -109,15 +105,13 @@ def fix_contours(
     """
 
     new_objs = list()
-    for obj in json_contours['objects']:
+    for obj in json_contours["objects"]:
         new_objs.extend(fix_object(obj, skip_unfixable))
-    json_contours['objects'] = list(filter(None, new_objs))
+    json_contours["objects"] = list(filter(None, new_objs))
     return json_contours
 
 
-def get_region_json(
-    region
-) -> dict:
+def get_region_json(region) -> dict:
     """
     The function to convert the RegionProperties of the contour
     to the dictionary with the contour coordinates.
@@ -135,7 +129,7 @@ def get_region_json(
     """
 
     field_mask = region.filled_image
-    field_mask = np.pad(field_mask, 1, mode='constant') != 0
+    field_mask = np.pad(field_mask, 1, mode="constant") != 0
     contours = find_contours(field_mask, 0)
     contours = [approximate_polygon(c, 1) - 1 for c in contours]
     bbox = region.bbox
@@ -144,9 +138,9 @@ def get_region_json(
     for cont in contours:
         new_coord = list()
         for point in cont:
-            new_coord.append((point[1]+new_bbox[1], point[0]+new_bbox[0]))
+            new_coord.append((point[1] + new_bbox[1], point[0] + new_bbox[0]))
 
-        region_json = {'type': 'region', 'data': new_coord}
+        region_json = {"type": "region", "data": new_coord}
         r_json.append(region_json)
     return r_json
 
@@ -173,20 +167,13 @@ def regionprops_to_json(
         Image size where contours is defined.
     """
 
-    json_contours = {
-        'objects': list(),
-        'size': size
-    }
+    json_contours = {"objects": list(), "size": size}
     for reg in regions:
-        json_contours['objects'].extend(get_region_json(reg))
+        json_contours["objects"].extend(get_region_json(reg))
     return json_contours
 
 
-def filter_contours(
-    json_contours: dict,
-    min_t: int,
-    max_t: int
-) -> dict:
+def filter_contours(json_contours: dict, min_t: int, max_t: int) -> dict:
     """
     Function for filtering contours by area.
 
@@ -211,13 +198,13 @@ def filter_contours(
     """
 
     filtered_contours = json_contours.copy()
-    filtered_contours['objects'] = []
+    filtered_contours["objects"] = []
     if not max_t:
         max_t = np.inf
-    for obj in json_contours['objects']:
-        p = Polygon(obj['data'])
+    for obj in json_contours["objects"]:
+        p = Polygon(obj["data"])
         if p.area >= min_t and p.area <= max_t:
-            filtered_contours['objects'].append(obj)
+            filtered_contours["objects"].append(obj)
     return filtered_contours
 
 
@@ -247,8 +234,8 @@ def coordinates_formatting(
         Input json dictionary.
     """
 
-    for obj in json_contours['objects']:
-        obj['data'] = [obj['data']]
+    for obj in json_contours["objects"]:
+        obj["data"] = [obj["data"]]
     return json_contours
 
 
@@ -259,7 +246,7 @@ def find_fields(
     w_closing: int,
     low_veg_thresh: float,
     min_area_thresh: float,
-    max_area_thresh: float
+    max_area_thresh: float,
 ) -> dict:
     """
     Algorithm of field boundaries searching.
@@ -335,7 +322,9 @@ def find_fields(
     dst_regions = fix_contours(dst_regions)
 
     #  Filtering contours by area
-    dst_regions = filter_contours(dst_regions, min_area_thresh, max_area_thresh)
+    dst_regions = filter_contours(
+        dst_regions, min_area_thresh, max_area_thresh
+    )
 
     dst_regions = coordinates_formatting(dst_regions)
 
@@ -351,7 +340,7 @@ def run(
     low_veg_thresh: float,
     min_area_thresh: float,
     max_area_thresh: float,
-    spatial_resolution: int
+    spatial_resolution: int,
 ):
     """
     The main runner function.
@@ -399,35 +388,64 @@ def run(
     max_area_thresh = max_area_thresh / resolution_factor
 
     result_json = find_fields(
-        index_img, edges_img, w_dilate, w_closing,
-        low_veg_thresh, min_area_thresh, max_area_thresh
-        )
+        index_img,
+        edges_img,
+        w_dilate,
+        w_closing,
+        low_veg_thresh,
+        min_area_thresh,
+        max_area_thresh,
+    )
 
     write_json(result_json, output_path)
 
 
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "index_img_path", type=Path, help="path to the index image")
+        "index_img_path", type=Path, help="path to the index image"
+    )
     parser.add_argument(
-        "edges_img_path", type=Path, help="path to the edges image")
+        "edges_img_path", type=Path, help="path to the edges image"
+    )
     parser.add_argument(
-        "output_path", type=Path, help="path to output directory")
+        "output_path", type=Path, help="path to output directory"
+    )
     parser.add_argument(
-        "-wd", "--w-dilate", type=int, help="struct element size", default=5)
+        "-wd", "--w-dilate", type=int, help="struct element size", default=5
+    )
     parser.add_argument(
-        "-wc", "--w-closing", type=int, help="struct element size", default=2)
+        "-wc", "--w-closing", type=int, help="struct element size", default=2
+    )
     parser.add_argument(
-        "-low", "--low-veg-thresh", type=float, help="low vegetation threshold value",
-        default=0.1569)
+        "-low",
+        "--low-veg-thresh",
+        type=float,
+        help="low vegetation threshold value",
+        default=0.1569,
+    )
     parser.add_argument(
-        "-minar", "--min-area-thresh", type=float, help="min area threshold, km^2", default=0.05)
+        "-minar",
+        "--min-area-thresh",
+        type=float,
+        help="min area threshold, km^2",
+        default=0.05,
+    )
     parser.add_argument(
-        "-maxar", "--max-area-thresh", type=float, help="max area threshold, km^2", default=1e3)
+        "-maxar",
+        "--max-area-thresh",
+        type=float,
+        help="max area threshold, km^2",
+        default=1e3,
+    )
     parser.add_argument(
-        "-res", "--spatial-resolution", type=int, help="image spatial resolution, m/pixel", default=10)
+        "-res",
+        "--spatial-resolution",
+        type=int,
+        help="image spatial resolution, m/pixel",
+        default=10,
+    )
     args = parser.parse_args()
     run(**vars(args))
-
