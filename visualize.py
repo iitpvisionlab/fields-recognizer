@@ -6,10 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 
-def validate(
-    img_array: np.ndarray,
-    required_size: tuple
-):
+def validate(img_array: np.ndarray, required_size: tuple):
     """
     Data validator.
 
@@ -35,8 +32,10 @@ def validate(
     if img_array.shape[:2][::-1] != required_size:
         raise ValueError(f"image size should be {required_size}")
     if img_array.dtype != np.uint8 and img_array.dtype != np.float32:
-        raise TypeError(f"unsupported image dtype '{img_array.dtype}', ",
-                         "should be float32 or uint8")
+        raise TypeError(
+            f"unsupported image dtype '{img_array.dtype}', ",
+            "should be float32 or uint8",
+        )
     return
 
 
@@ -44,7 +43,7 @@ def draw_contours(
     array: np.ndarray,
     json_contours: dict,
     color: Union[int, tuple],
-    width: int
+    width: int,
 ) -> np.ndarray:
     """
     Function for adding contours on an image.
@@ -70,13 +69,13 @@ def draw_contours(
     img = Image.fromarray(array)
     dr = ImageDraw.Draw(img)
 
-    for obj in json_contours['objects']:
-        if obj['type'] == 'region':
-            for contour in obj['data']:
+    for obj in json_contours["objects"]:
+        if obj["type"] == "region":
+            for contour in obj["data"]:
                 coordinates = contour + [contour[0]]
                 dr.line(list(map(tuple, coordinates)), fill=color, width=width)
         else:
-            raise TypeError(obj['type'])
+            raise TypeError(obj["type"])
     return np.array(img)
 
 
@@ -84,7 +83,7 @@ def visualize(
     contours_path: Path,
     dst_img_path: Path,
     src_img_path: Optional[Path] = None,
-    width: int = 2
+    width: int = 2,
 ):
     """
     Function for visualizing contours.
@@ -119,7 +118,7 @@ def visualize(
 
     with open(contours_path, "r") as door:
         json_contours = json.load(door)
-    img_size = tuple(json_contours['size'])
+    img_size = tuple(json_contours["size"])
 
     if src_img_path:
         with Image.open(src_img_path) as src_img:
@@ -128,7 +127,7 @@ def visualize(
             format = src_img.format
     else:
         src_array = np.zeros(img_size[::-1]).astype(np.uint8)
-        format = 'PNG'
+        format = "PNG"
 
     if src_array.dtype == np.uint8:
         c_value = 255
@@ -146,16 +145,21 @@ def visualize(
 
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "contours_path", type=Path, help="path to the json file with contours")
+        "contours_path", type=Path, help="path to the json file with contours"
+    )
+    parser.add_argument("dst_img_path", type=Path, help="path to save result")
     parser.add_argument(
-        "dst_img_path", type=Path, help="path to save result")
+        "-src",
+        "--src-img-path",
+        type=Path,
+        help="path to the input image",
+        default=None,
+    )
     parser.add_argument(
-        "-src", "--src-img-path", type=Path, help="path to the input image",
-        default=None)
-    parser.add_argument(
-        "-w", "--width", type=int, help="contours width", default=2)
+        "-w", "--width", type=int, help="contours width", default=2
+    )
     args = parser.parse_args()
     visualize(**vars(args))
-
